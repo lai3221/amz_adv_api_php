@@ -940,14 +940,24 @@ trait SponsoredBrandsRequests
 
     /**
      * Gets an array of Brand data objects for the Brand associated with the profile ID passed in the header.
+     * Set Client::profileId before calling this endpoint.
      * @see https://advertising.amazon.com/API/docs/en-us/sponsored-brands/3-0/openapi#tag/Brands/operation/getBrands
-     * @param array|null $data
+     * @param array|null $data Optional brandTypeFilter as a comma-delimited string: brandRegistry, bookAuthor.
      * @return array
      * @throws Exception
      */
-    public function getBrands(?array  $data): array
+    public function getBrands(?array $data = null): array
     {
-        return $this->operation('brands', $data);
+        return $this->operation(
+            'brands',
+            $data,
+            'GET',
+            true,
+            [
+                'Accept: application/vnd.brand.v3+json',
+                'Content-Type: application/json',
+            ]
+        );
     }
     
     // Below functions are for Sponsored Brands V4

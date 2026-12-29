@@ -193,6 +193,30 @@ Run the offline Attribution request regression checks with:
 php tests/amazon_attribution.php
 ```
 
+## Brands
+
+[`getBrands(?array $data = null)`](https://advertising.amazon.com/API/docs/en-us/sponsored-brands/3-0/openapi#tag/Brands/operation/getBrands)
+calls `GET /brands` through `SponsoredBrandsRequests`, included in `Client`. Set
+`$client->profileId` before calling it. The method uses
+`Accept: application/vnd.brand.v3+json` independently of `headerAccept`.
+
+```PHP
+$client->profileId = '1234567890';
+$allBrands = $client->getBrands();
+$request = $client->getBrands([
+    'brandTypeFilter' => 'brandRegistry,bookAuthor',
+]);
+if ($request['success']) {
+    $brands = json_decode($request['response'], true);
+    // Each item contains brandId, brandEntityId and brandRegistryName.
+}
+```
+
+Omit `brandTypeFilter` to return all brands associated with the profile. To filter,
+pass `brandRegistry`, `bookAuthor`, or a comma-delimited string containing both.
+The response is an array of brand objects. Use its `brandEntityId` for asset
+registration's `associatedSubEntityList`.
+
 ## Creative asset library
 
 The [Creative Asset Library API reference](https://advertising.amazon.com/API/docs/en-us/creative-asset-library)
