@@ -25,7 +25,6 @@
             "AmazonAdvertisingApi\\": "src/"
         }
     },
-    "version": "3.1.2",
     "require": {
         "ext-curl": "*",
         "ext-json": "*",
