@@ -193,6 +193,81 @@ Run the offline Attribution request regression checks with:
 php tests/amazon_attribution.php
 ```
 
+## Creative asset library
+
+The [Creative Asset Library API reference](https://advertising.amazon.com/API/docs/en-us/creative-asset-library)
+is exposed through `AssetsRequests`, included in `Client`. Each method sets the
+endpoint-specific `Accept` and `Content-Type` headers independently of `headerAccept`.
+The existing client response format is preserved.
+
+| Method | HTTP endpoint | Purpose |
+| --- | --- | --- |
+| `getAsset(array $data)` | `GET /assets` | Get metadata for an asset and its versions. |
+| `getUploadLocation(array $data, ?string $accountId = null)` | `POST /assets/upload` | Create a temporary URL for a binary upload. |
+| `registerAsset(array $data, ?string $accountId = null)` | `POST /assets/register` | Register an uploaded asset. |
+| `searchAssets(array $data = [])` | `POST /assets/search` | Search, filter, sort and paginate assets. |
+| `assetsBatchRegister(array $data)` | `POST /assets/batchRegister` | Start asynchronous registration of 1-50 assets. |
+| `getAssetsBatchRegister(string $requestId)` | `GET /assets/batchRegister/{requestId}` | Get batch status and per-asset results. |
+
+Set `$client->profileId` before calling profile-scoped endpoints. For DSP advertiser
+uploads and single-asset registration, pass the optional second argument to send
+`Amazon-Ads-AccountId`. For manager account access, use `profileId` and omit that
+argument. The other four endpoints require the profile scope header.
+
+To create an asset, call `getUploadLocation(['fileName' => 'logo.png'])`, upload the
+file bytes with an HTTP **PUT** to the returned `url` within 15 minutes, then call
+`registerAsset()` with that URL and the asset metadata. The PUT is a separate
+binary request to the presigned URL; send no Amazon Ads authorization headers.
+For sellers registering Sponsored Brands assets, include
+`associatedSubEntityList => [['brandEntityId' => $brandEntityId]]`. DSP registration
+also requires `registrationContext`. To register a new asset version, pass
+`versionInfo` with `linkedAssetId` and optional `versionNotes`.
+
+```PHP
+$client->profileId = '1234567890';
+$asset = $client->getAsset([
+    'assetId' => 'amzn1.assetlibrary.asset1.example',
+    'version' => 'version_v1', // Omit to retrieve all versions.
+]);
+
+$searchData = [
+    'text' => 'logo',
+    'sortCriteria' => ['field' => 'CREATED_TIME', 'order' => 'DESC'],
+    'pageCriteria' => ['size' => 25],
+];
+$request = $client->searchAssets($searchData);
+if ($request['success']) {
+    $page = json_decode($request['response'], true);
+    if (!empty($page['token'])) {
+        $searchData['pageCriteria']['identifier'] = ['token' => $page['token']];
+        $nextPage = $client->searchAssets($searchData);
+    }
+}
+
+// Use URLs of files already uploaded for registration.
+$batch = $client->assetsBatchRegister([
+    'assetDetailsList' => [[
+        'url' => $uploadedAssetUrl,
+        'name' => 'Brand logo',
+        'assetType' => 'IMAGE',
+        'assetSubTypeList' => ['LOGO'],
+        'tagList' => ['brand'],
+    ]],
+]);
+if ($batch['success']) {
+    $registration = json_decode($batch['response'], true);
+    $status = $client->getAssetsBatchRegister($registration['requestId']);
+}
+```
+
+Search pagination uses the response `token` in `pageCriteria.identifier.token`;
+`pageCriteria.size` ranges from 1 to 500 (default 25). `searchAssets()` and
+`searchAssets([])` send a first-page request with size 25. Batch registration uses
+v1 request/response media types; the other five endpoints use v3 response media
+types. Batch entries use `tagList`; single-asset registration uses `tags`.
+Check the batch response's `registrationStatus`, `successfullyRegisteredAssets`,
+`inProgressAssetDetails` and `failedAssetDetails` before using registered assets.
+
 ## Targetable entities discovery
 
 The [Targetable Entities API reference](https://advertising.amazon.com/API/docs/en-us/targetable-entities)
